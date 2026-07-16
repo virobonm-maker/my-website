@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบแดชบอร์ดสรุปข้อมูลและค่าบริการร้านค้า</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for beautiful icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for premium analytics visuals -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts - Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2 family=Prompt:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-2 sm:p-4">
+    <div class="max-w-7xl mx-auto space-y-4">
+        
+        <!-- Header Section (Compact Design for Looker Studio Frame) -->
+        <div class="bg-gradient-to-r from-indigo-700 to-slate-900 text-white shadow-md rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/10 p-2 rounded-lg">
+                    <i class="fa-solid fa-chart-pie text-xl text-emerald-400"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold">แดชบอร์ดสรุปค่าบริการและรายจ่ายจริง</h1>
+                    <p class="text-indigo-200 text-xs">ระบุค่าบริการ ค่าไฟ และค่าโต๊ะ แยกตามโซนและหมวดหมู่</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <label for="csv-upload" class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg cursor-pointer shadow-sm transition duration-200 text-xs">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>อัปโหลด CSV</span>
+                    <input type="file" id="csv-upload" class="hidden" accept=".csv">
+                </label>
+                <button id="reset-btn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 p-2 rounded-lg transition duration-200 shadow-sm" title="รีเซ็ตเป็นข้อมูลตั้งต้น">
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Notification Container -->
+        <div id="toast-container" class="hidden fixed top-3 right-3 z-50 max-w-xs w-full bg-slate-950 text-white p-3 rounded-lg shadow-xl border border-slate-700 flex items-start gap-2 transform transition-all duration-300">
+            <div id="toast-icon" class="text-emerald-400 mt-0.5"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="flex-1">
+                <h4 id="toast-title" class="font-bold text-xs"></h4>
+                <p id="toast-message" class="text-[10px] text-slate-300"></p>
+            </div>
+        </div>
+
+        <!-- Analytics Filters and KPIs Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+            <!-- Filter Panel -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                        <span class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-sliders text-indigo-600"></i>
+                            ตัวกรองข้อมูล
+                        </span>
+                        <button onclick="clearFilters()" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">ล้างตัวกรอง</button>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="filter-zone" class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">กรองตามโซน (Zone)</label>
+                            <select id="filter-zone" class="block w-full rounded-lg border border-slate-300 bg-slate-50 py-1.5 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"></select>
+                        </div>
+                        <div>
+                            <label for="filter-category" class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">กรองตามหมวดหมู่ (Category)</label>
+                            <select id="filter-category" class="block w-full rounded-lg border border-slate-300 bg-slate-50 py-1.5 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="lg:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex items-center justify-between hover:shadow transition">
+                    <div>
+                        <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">จำนวนร้านค้าที่วิเคราะห์</p>
+                        <h3 id="kpi-total-shops" class="text-2xl font-extrabold text-slate-900 mt-1">0</h3>
+                        <p id="kpi-shop-subtext" class="text-[10px] text-slate-400 mt-1">จากทั้งหมด</p>
+                    </div>
+                    <div class="bg-blue-50 text-blue-600 p-2.5 rounded-lg"><i class="fa-solid fa-store"></i></div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex items-center justify-between hover:shadow transition">
+                    <div>
+                        <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">ยอดเก็บค่าบริการรวมทั้งหมด</p>
+                        <h3 id="kpi-total-revenue" class="text-2xl font-extrabold text-slate-900 mt-1">฿0</h3>
+                        <p class="text-[10px] text-slate-400 mt-1">รวมค่าบริการ+ค่าไฟ+ค่าโต๊ะ</p>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-2.5 rounded-lg"><i class="fa-solid fa-money-bill-wave"></i></div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex items-center justify-between hover:shadow transition">
+                    <div>
+                        <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">ค่าใช้จ่ายเฉลี่ยต่อร้านค้า</p>
+                        <h3 id="kpi-avg-cost" class="text-2xl font-extrabold text-indigo-600 mt-1">฿0</h3>
+                        <p class="text-[10px] text-slate-400 mt-1">คำนวณจากยอดรวมเฉลี่ย</p>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-600 p-2.5 rounded-lg"><i class="fa-solid fa-calculator"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actual Cost Summary Segment -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-slate-100 pb-3 mb-4">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sack-dollar text-emerald-500"></i>
+                        สรุปยอดรวมค่าธรรมเนียมตามจริง (Actual Costs Summary)
+                    </h2>
+                </div>
+                <div class="bg-slate-100 text-slate-700 py-0.5 px-2.5 rounded-full text-[10px] font-semibold self-start" id="active-filter-badge">
+                    กลุ่มข้อมูลทั้งหมด
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-150">
+                    <span class="text-[10px] text-slate-500 block">ยอดรวมค่าบริการจริง</span>
+                    <span id="val-total-service" class="text-base font-bold text-slate-900">฿0</span>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-150">
+                    <span class="text-[10px] text-slate-500 block">ยอดรวมค่าไฟจริง</span>
+                    <span id="val-total-electricity" class="text-base font-bold text-slate-900">฿0</span>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-150">
+                    <span class="text-[10px] text-slate-500 block">ยอดรวมค่าโต๊ะจริง</span>
+                    <span id="val-total-table" class="text-base font-bold text-slate-900">฿0</span>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-lg border-2 border-dashed border-indigo-200 bg-indigo-50/10">
+                    <span class="text-[10px] text-indigo-700 block font-semibold">ยอดรวมจริงทั้งหมด</span>
+                    <span id="val-total-sum" class="text-base font-black text-indigo-700">฿0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Zone Breakdown -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <h3 class="text-xs font-bold text-slate-950 mb-3 flex items-center gap-1.5">
+                    <i class="fa-solid fa-map-location-dot text-indigo-600"></i> เปรียบเทียบ ค่าบริการ ค่าไฟ ค่าโต๊ะ ในแต่ละโซน
+                </h3>
+                <div class="h-48 mb-3"><canvas id="zoneChart"></canvas></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-[10px] text-left border border-slate-100 rounded-lg overflow-hidden">
+                        <thead class="bg-slate-50 text-slate-700 uppercase font-semibold">
+                            <tr>
+                                <th class="p-2">โซน (Zone)</th>
+                                <th class="p-2 text-right">ค่าบริการ (฿)</th>
+                                <th class="p-2 text-right">ค่าไฟ (฿)</th>
+                                <th class="p-2 text-right">ค่าโต๊ะ (฿)</th>
+                                <th class="p-2 text-right font-semibold">รวมทั้งหมด (฿)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="zone-table-body" class="divide-y divide-slate-100 text-slate-650"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Category Breakdown -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <h3 class="text-xs font-bold text-slate-950 mb-3 flex items-center gap-1.5">
+                    <i class="fa-solid fa-tags text-indigo-600"></i> สรุปยอดรวมค่าบริการในแต่ละหมวด
+                </h3>
+                <div class="h-48 mb-3"><canvas id="categoryChart"></canvas></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-[10px] text-left border border-slate-100 rounded-lg overflow-hidden">
+                        <thead class="bg-slate-50 text-slate-700 uppercase font-semibold">
+                            <tr>
+                                <th class="p-2">หมวดหมู่</th>
+                                <th class="p-2 text-right">จำนวนร้าน</th>
+                                <th class="p-2 text-right">รวมค่าบริการ (฿)</th>
+                                <th class="p-2 text-right">ค่าบริการเฉลี่ย (฿)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="category-table-body" class="divide-y divide-slate-100 text-slate-650"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detail Store Table -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 pb-3 mb-3">
+                <h3 class="text-xs font-bold text-slate-950 flex items-center gap-1.5">
+                    <i class="fa-solid fa-list text-indigo-600"></i> รายละเอียดร้านค้า
+                </h3>
+                <input type="text" id="table-search" placeholder="ค้นหาชื่อร้าน..." class="rounded-lg border border-slate-300 py-1 px-2.5 text-xs focus:outline-none w-full sm:max-w-xs">
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-slate-200">
+                <table class="min-w-full divide-y divide-slate-200 text-xs text-left">
+                    <thead class="bg-slate-50 text-slate-600 uppercase font-semibold">
+                        <tr>
+                            <th class="px-3 py-2 text-center w-10">#</th>
+                            <th class="px-3 py-2">รายชื่อร้านค้า</th>
+                            <th class="px-3 py-2 text-center">โซน</th>
+                            <th class="px-3 py-2 text-center">หมวด</th>
+                            <th class="px-3 py-2 text-right">ค่าบริการ</th>
+                            <th class="px-3 py-2 text-right">ค่าไฟ</th>
+                            <th class="px-3 py-2 text-right">ค่าโต๊ะ</th>
+                            <th class="px-3 py-2 text-right font-bold text-slate-900 bg-indigo-50/10">รวม (฿)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="main-table-body" class="divide-y divide-slate-200 text-slate-700 bg-white"></tbody>
+                </table>
+            </div>
+            
+            <div id="table-empty-state" class="hidden flex flex-col items-center justify-center py-6 text-slate-400">
+                <p class="text-xs">ไม่พบข้อมูลที่ค้นหา</p>
+            </div>
+
+            <div class="flex justify-between items-center mt-3 pt-2 text-[10px] text-slate-500">
+                <div id="table-entries-info"></div>
+                <div class="flex gap-1" id="table-pagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script Logic -->
+    <script>
+        // Data Set (Raw data matching your loaded structure)
+        const initialRawData = [
+            { id: 1, name: "ไอติมจ๊าง3/2", zone: "A", category: "Snack", service: 150, electricity: null, table: null, total: 150 },
+            { id: 2, name: "Unsugar (อันชูก้าส์)", zone: "A", category: "Beverage", service: 150, electricity: 70, table: 50, total: 270 },
+            { id: 3, name: "Ohmmy's Homemade Burger", zone: "A", category: "Food", service: 150, electricity: 70, table: null, total: 220 },
+            { id: 4, name: "Guten Appetite Chiangmai", zone: "A", category: "Food", service: 150, electricity: null, table: null, total: 150 },
+            { id: 5, name: "บ้านคุณกัญจน์โฮมเมด", zone: "A", category: "Food", service: 150, electricity: null, table: null, total: 150 },
+            { id: 6, name: "thaveephol.cnx", zone: "A", category: "Food", service: 150, electricity: 70, table: 50, total: 270 },
+            { id: 7, name: "น้ำผลไม้สด บ้านสวนคุณา", zone: "A", category: "Beverage", service: 150, electricity: null, table: null, total: 150 },
+            { id: 8, name: "haeeen Omusubi", zone: "A", category: "Food", service: 150, electricity: 70, table: 50, total: 270 },
+            { id: 9, name: "ขนมระรื่น by Tiger", zone: "A", category: "Snack", service: 150, electricity: null, table: null, total: 150 },
+            { id: 10, name: "AME Bake Room", zone: "A", category: "Snack", service: 150, electricity: null, table: null, total: 150 },
+            { id: 11, name: "Tabi matcha", zone: "A", category: "Beverage", service: 150, electricity: 70, table: 50, total: 270 },
+            { id: 12, name: "ผัดฝรั่ง", zone: "A", category: "Food", service: 150, electricity: null, table: null, total: 150 },
+            { id: 13, name: "ร้านน้ำส้มมะนาว", zone: "A", category: "Food", service: 150, electricity: null, table: null, total: 150 },
+            { id: 14, name: "Sumittra Homemade", zone: "A", category: "Snack", service: 150, electricity: null, table: 50, total: 200 },
+            { id: 71, name: "art crafts thai", zone: "BC", category: "Craft / Handmade", service: 200, electricity: null, table: null, total: 200 },
+            { id: 72, name: "Everything resin", zone: "BC", category: "Craft / Handmade", service: 200, electricity: null, table: null, total: 200 },
+            { id: 73, name: "มนทิพาผ้าปัก", zone: "BC", category: "Fashion / Lifestyle", service: 200, electricity: null, table: null, total: 200 },
+            { id: 74, name: "Heart & Home Chiang Mai", zone: "BC", category: "Fashion / Lifestyle", service: 200, electricity: null, table: null, total: 200 },
+            { id: 75, name: "ร้านไทยผลิตภัณฑ์แกะสลัก", zone: "BC", category: "Craft / Handmade", service: 200, electricity: null, table: null, total: 200 },
+            { id: 76, name: "Saijai Craft", zone: "BC", category: "Fashion / Lifestyle", service: 200, electricity: null, table: null, total: 200 },
+            { id: 77, name: "ห่าน สตูดิโอ", zone: "W", category: "Workshop", service: null, electricity: null, table: null, total: 0 },
+            { id: 78, name: "ร้านวาดภาพพู่กันจีน", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 79, name: "ruff purr", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 80, name: "Piti Art Studio", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 81, name: "Leftover Handmade", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 82, name: "saaboo craft", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 83, name: "art academy", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 84, name: "art academy", zone: "W", category: "Workshop", service: 100, electricity: null, table: null, total: 100 },
+            { id: 85, name: "Becoming Art House", zone: "C", category: "Craft / Handmade", service: 100, electricity: null, table: null, total: 100 },
+            { id: 86, name: "Kitti Studio", zone: "C", category: "Craft / Handmade", service: 100, electricity: null, table: null, total: 100 },
+            { id: 87, name: "Jia object & co", zone: "C", category: "Fashion / Lifestyle", service: 100, electricity: null, table: null, total: 100 }
+        ];
+
+        let currentData = [...initialRawData];
+        let filteredData = [...initialRawData];
+        let activeZone = "ALL";
+        let activeCategory = "ALL";
+        let tableSearchQuery = "";
+        let tableCurrentPage = 1;
+        const itemsPerPage = 8;
+
+        let zoneChartRef = null;
+        let categoryChartRef = null;
+
+        // Elements
+        const filterZoneSelect = document.getElementById("filter-zone");
+        const filterCategorySelect = document.getElementById("filter-category");
+        const kpiTotalShops = document.getElementById("kpi-total-shops");
+        const kpiTotalRevenue = document.getElementById("kpi-total-revenue");
+        const kpiAvgCost = document.getElementById("kpi-avg-cost");
+        const kpiShopSubtext = document.getElementById("kpi-shop-subtext");
+        const valTotalService = document.getElementById("val-total-service");
+        const valTotalElectricity = document.getElementById("val-total-electricity");
+        const valTotalTable = document.getElementById("val-total-table");
+        const valTotalSum = document.getElementById("val-total-sum");
+        const zoneTableBody = document.getElementById("zone-table-body");
+        const categoryTableBody = document.getElementById("category-table-body");
+        const mainTableBody = document.getElementById("main-table-body");
+        const tableSearchInput = document.getElementById("table-search");
+        const tableEntriesInfo = document.getElementById("table-entries-info");
+        const tablePagination = document.getElementById("table-pagination");
+        const tableEmptyState = document.getElementById("table-empty-state");
+        const activeFilterBadge = document.getElementById("active-filter-badge");
+        const csvUploadInput = document.getElementById("csv-upload");
+        const resetBtn = document.getElementById("reset-btn");
+
+        window.addEventListener("DOMContentLoaded", () => {
+            repopulateFilterOptions();
+            applyFiltersAndCalculate();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            filterZoneSelect.addEventListener("change", (e) => { activeZone = e.target.value; applyFiltersAndCalculate(); });
+            filterCategorySelect.addEventListener("change", (e) => { activeCategory = e.target.value; applyFiltersAndCalculate(); });
+            tableSearchInput.addEventListener("input", (e) => {
+                tableSearchQuery = e.target.value.toLowerCase().trim();
+                tableCurrentPage = 1;
+                updateMainTable();
+            });
+
+            csvUploadInput.addEventListener("change", (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        const parsed = parseCSV(evt.target.result);
+                        if (parsed.length > 0) {
+                            currentData = parsed;
+                            activeZone = "ALL"; activeCategory = "ALL"; tableSearchQuery = ""; tableCurrentPage = 1;
+                            repopulateFilterOptions();
+                            applyFiltersAndCalculate();
+                            showToast("สำเร็จ!", `โหลดข้อมูลจำนวน ${parsed.length} รายการเรียบร้อยแล้ว`, "success");
+                        } else {
+                            showToast("ไม่สำเร็จ", "ข้อมูลไม่ถูกต้องกรุณาเช็คหัวข้อคอลัมน์อีกครั้ง", "error");
+                        }
+                    } catch (err) {
+                        showToast("ข้อผิดพลาด", "ไม่สามารถอ่านไฟล์ได้", "error");
+                    }
+                };
+                reader.readAsText(file, "UTF-8");
+            });
+
+            resetBtn.addEventListener("click", () => {
+                currentData = [...initialRawData];
+                activeZone = "ALL"; activeCategory = "ALL"; tableSearchQuery = ""; tableCurrentPage = 1;
+                filterZoneSelect.value = "ALL"; filterCategorySelect.value = "ALL"; tableSearchInput.value = "";
+                repopulateFilterOptions();
+                applyFiltersAndCalculate();
+                showToast("รีเซ็ตเรียบร้อย", "เปลี่ยนกลับมาใช้ข้อมูลมาตรฐานเรียบร้อย", "success");
+            });
+        }
+
+        function parseCSV(text) {
+            const lines = text.split(/\r?\n/);
+            if (lines.length < 2) return [];
+            const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ''));
+            const colIdx = {
+                id: headers.findIndex(h => h.includes("จำนวน") || h.toLowerCase() === "id"),
+                name: headers.findIndex(h => h.includes("รายชื่อร้านค้า") || h.toLowerCase().includes("name")),
+                zone: headers.findIndex(h => h.includes("โซน") || h.toLowerCase() === "zone"),
+                category: headers.findIndex(h => h.includes("หมวด") || h.toLowerCase().includes("category")),
+                service: headers.findIndex(h => h.includes("ค่าบริการ") || h.toLowerCase().includes("service")),
+                electricity: headers.findIndex(h => h.includes("ค่าไฟ") || h.toLowerCase().includes("electric")),
+                table: headers.findIndex(h => h.includes("ค่าโต๊ะ") || h.toLowerCase().includes("table")),
+                total: headers.findIndex(h => h.includes("รวม") || h.toLowerCase() === "total")
+            };
+
+            const list = [];
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                const columns = [];
+                let insideQuote = false; let currentToken = "";
+                for (let j = 0; j < line.length; j++) {
+                    const char = line[j];
+                    if (char === '"') insideQuote = !insideQuote;
+                    else if (char === ',' && !insideQuote) { columns.push(currentToken.trim()); currentToken = ""; }
+                    else currentToken += char;
+                }
+                columns.push(currentToken.trim());
+                if (columns.length < 3) continue;
+
+                const cleanNum = (val) => {
+                    if (!val) return null;
+                    const parsed = parseFloat(val.replace(/,/g, '').trim());
+                    return isNaN(parsed) ? null : parsed;
+                };
+
+                const service = cleanNum(columns[colIdx.service !== -1 ? colIdx.service : 4]);
+                const electricity = cleanNum(columns[colIdx.electricity !== -1 ? colIdx.electricity : 5]);
+                const table = cleanNum(columns[colIdx.table !== -1 ? colIdx.table : 6]);
+                const total = cleanNum(columns[colIdx.total !== -1 ? colIdx.total : 7]);
+                const calcTotal = (service || 0) + (electricity || 0) + (table || 0);
+
+                list.push({
+                    id: parseInt(columns[colIdx.id]) || i,
+                    name: columns[colIdx.name]?.replace(/^"|"$/g, '') || "ร้านค้า",
+                    zone: columns[colIdx.zone]?.replace(/^"|"$/g, '') || "ไม่ระบุ",
+                    category: columns[colIdx.category]?.replace(/^"|"$/g, '') || "ทั่วไป",
+                    service: service, electricity: electricity, table: table,
+                    total: total !== null ? total : calcTotal
+                });
+            }
+            return list;
+        }
+
+        function repopulateFilterOptions() {
+            const zones = [...new Set(currentData.map(item => item.zone).filter(Boolean))].sort();
+            const categories = [...new Set(currentData.map(item => item.category).filter(Boolean))].sort();
+
+            filterZoneSelect.innerHTML = `<option value="ALL">แสดงทั้งหมด (All)</option>`;
+            zones.forEach(z => {
+                const opt = document.createElement("option"); opt.value = z; opt.textContent = `โซน ${z}`;
+                filterZoneSelect.appendChild(opt);
+            });
+
+            filterCategorySelect.innerHTML = `<option value="ALL">แสดงทั้งหมด (All)</option>`;
+            categories.forEach(c => {
+                const opt = document.createElement("option"); opt.value = c; opt.textContent = c;
+                filterCategorySelect.appendChild(opt);
+            });
+        }
+
+        function clearFilters() {
+            activeZone = "ALL"; activeCategory = "ALL";
+            filterZoneSelect.value = "ALL"; filterCategorySelect.value = "ALL";
+            applyFiltersAndCalculate();
+        }
+
+        function applyFiltersAndCalculate() {
+            filteredData = currentData.filter(item => {
+                const matchZone = (activeZone === "ALL" || item.zone === activeZone);
+                const matchCategory = (activeCategory === "ALL" || item.category === activeCategory);
+                return matchZone && matchCategory;
+            });
+
+            activeFilterBadge.textContent = activeZone !== "ALL" || activeCategory !== "ALL" ? `ฟิลเตอร์กำลังทำงาน` : `ข้อมูลทั้งหมด`;
+
+            const count = filteredData.length;
+            const totalRevenue = filteredData.reduce((sum, item) => sum + (item.total || 0), 0);
+            const totalService = filteredData.reduce((sum, item) => sum + (item.service || 0), 0);
+            const totalElectricity = filteredData.reduce((sum, item) => sum + (item.electricity || 0), 0);
+            const totalTable = filteredData.reduce((sum, item) => sum + (item.table || 0), 0);
+            const avgTotal = count > 0 ? (totalRevenue / count) : 0;
+
+            kpiTotalShops.textContent = count.toLocaleString();
+            kpiTotalRevenue.textContent = `฿${totalRevenue.toLocaleString()}`;
+            kpiAvgCost.textContent = `฿${avgTotal.toLocaleString(undefined, {maximumFractionDigits:1})}`;
+            kpiShopSubtext.textContent = `จากจำนวนร้านค้าที่มี ${currentData.length} ร้าน`;
+
+            valTotalService.textContent = `฿${totalService.toLocaleString()}`;
+            valTotalElectricity.textContent = `฿${totalElectricity.toLocaleString()}`;
+            valTotalTable.textContent = `฿${totalTable.toLocaleString()}`;
+            valTotalSum.textContent = `฿${totalRevenue.toLocaleString()}`;
+
+            renderZoneBreakdown();
+            renderCategoryBreakdown();
+            updateMainTable();
+        }
+
+        function renderZoneBreakdown() {
+            const zones = [...new Set(currentData.map(item => item.zone).filter(Boolean))].sort();
+            const stats = zones.map(z => {
+                const stores = currentData.filter(item => item.zone === z);
+                return {
+                    zone: z,
+                    service: stores.reduce((sum, item) => sum + (item.service || 0), 0),
+                    electricity: stores.reduce((sum, item) => sum + (item.electricity || 0), 0),
+                    table: stores.reduce((sum, item) => sum + (item.table || 0), 0),
+                    total: stores.reduce((sum, item) => sum + (item.total || 0), 0),
+                    count: stores.length
+                };
+            });
+
+            zoneTableBody.innerHTML = "";
+            stats.forEach(stat => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="p-2 font-bold">โซน ${stat.zone} (${stat.count})</td>
+                    <td class="p-2 text-right">${stat.service.toLocaleString()}</td>
+                    <td class="p-2 text-right">${stat.electricity > 0 ? stat.electricity.toLocaleString() : '-'}</td>
+                    <td class="p-2 text-right">${stat.table > 0 ? stat.table.toLocaleString() : '-'}</td>
+                    <td class="p-2 text-right text-indigo-600 font-bold">${stat.total.toLocaleString()}</td>
+                `;
+                zoneTableBody.appendChild(tr);
+            });
+
+            const ctx = document.getElementById("zoneChart").getContext("2d");
+            if (zoneChartRef) zoneChartRef.destroy();
+            zoneChartRef = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: stats.map(s => `โซน ${s.zone}`),
+                    datasets: [
+                        { label: 'ค่าบริการ', data: stats.map(s => s.service), backgroundColor: 'rgba(99, 102, 241, 0.85)' },
+                        { label: 'ค่าไฟ', data: stats.map(s => s.electricity), backgroundColor: 'rgba(234, 179, 8, 0.85)' },
+                        { label: 'ค่าโต๊ะ', data: stats.map(s => s.table), backgroundColor: 'rgba(168, 85, 247, 0.85)' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function renderCategoryBreakdown() {
+            const categories = [...new Set(currentData.map(item => item.category).filter(Boolean))].sort();
+            const stats = categories.map(cat => {
+                const stores = currentData.filter(item => item.category === cat);
+                const total = stores.reduce((sum, item) => sum + (item.service || 0), 0);
+                return { category: cat, count: stores.length, total: total, avg: stores.length > 0 ? (total / stores.length) : 0 };
+            }).sort((a,b) => b.total - a.total);
+
+            categoryTableBody.innerHTML = "";
+            stats.forEach(stat => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="p-2 font-bold">${stat.category}</td>
+                    <td class="p-2 text-right">${stat.count}</td>
+                    <td class="p-2 text-right text-indigo-600 font-bold">${stat.total.toLocaleString()}</td>
+                    <td class="p-2 text-right">${stat.avg.toLocaleString(undefined, {maximumFractionDigits:1})}</td>
+                `;
+                categoryTableBody.appendChild(tr);
+            });
+
+            const ctx = document.getElementById("categoryChart").getContext("2d");
+            if (categoryChartRef) categoryChartRef.destroy();
+            categoryChartRef = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: stats.map(s => s.category),
+                    datasets: [{ label: 'ค่าบริการรวม', data: stats.map(s => s.total), backgroundColor: 'rgba(16, 185, 129, 0.8)' }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function updateMainTable() {
+            let list = [...filteredData];
+            if (tableSearchQuery) {
+                list = list.filter(item => item.name.toLowerCase().includes(tableSearchQuery));
+            }
+            const total = list.length;
+            if (total === 0) {
+                mainTableBody.innerHTML = "";
+                tableEmptyState.classList.remove("hidden");
+                tableEntriesInfo.textContent = "ไม่มีข้อมูล";
+                tablePagination.innerHTML = "";
+                return;
+            }
+            tableEmptyState.classList.add("hidden");
+
+            const pages = Math.ceil(total / itemsPerPage);
+            if (tableCurrentPage > pages) tableCurrentPage = pages;
+            const start = (tableCurrentPage - 1) * itemsPerPage;
+            const end = Math.min(start + itemsPerPage, total);
+            const currentItems = list.slice(start, end);
+
+            mainTableBody.innerHTML = "";
+            currentItems.forEach((item, index) => {
+                const fNum = (n) => n !== null ? n.toLocaleString() : `<span class="text-slate-300">-</span>`;
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="p-2 text-center text-slate-400 font-mono">${start + index + 1}</td>
+                    <td class="p-2 font-semibold text-slate-900">${item.name}</td>
+                    <td class="p-2 text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">โซน ${item.zone}</span></td>
+                    <td class="p-2 text-center"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px]">${item.category}</span></td>
+                    <td class="p-2 text-right">${fNum(item.service)}</td>
+                    <td class="p-2 text-right">${fNum(item.electricity)}</td>
+                    <td class="p-2 text-right">${fNum(item.table)}</td>
+                    <td class="p-2 text-right font-bold text-indigo-900">฿${item.total.toLocaleString()}</td>
+                `;
+                mainTableBody.appendChild(tr);
+            });
+
+            tableEntriesInfo.textContent = `แสดง ${start + 1} ถึง ${end} จาก ${total} รายการ`;
+            buildPagination(pages);
+        }
+
+        function buildPagination(pages) {
+            tablePagination.innerHTML = "";
+            if (pages <= 1) return;
+            for (let i = 1; i <= pages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `px-2 py-0.5 border rounded ${tableCurrentPage === i ? 'bg-indigo-600 border-indigo-600 text-white' : 'hover:bg-slate-50'}`;
+                btn.textContent = i;
+                btn.addEventListener("click", () => { tableCurrentPage = i; updateMainTable(); });
+                tablePagination.appendChild(btn);
+            }
+        }
+
+        function showToast(title, message, type) {
+            const toast = document.getElementById("toast-container");
+            document.getElementById("toast-title").textContent = title;
+            document.getElementById("toast-message").textContent = message;
+            toast.classList.remove("hidden");
+            setTimeout(() => toast.classList.add("hidden"), 3000);
+        }
+    </script>
+</body>
+</html>
